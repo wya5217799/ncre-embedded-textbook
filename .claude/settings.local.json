@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(start cmd:*)",
+      "Bash(netstat -ano)",
+      "Bash(findstr \":8000\")",
+      "Bash(taskkill /PID 52944 /F)",
+      "Bash(taskkill /PID 17784 /F)",
+      "Bash(findstr \":8001\")",
+      "mcp__Windows-MCP__Screenshot",
+      "mcp__Windows-MCP__Click",
+      "mcp__Windows-MCP__App",
+      "mcp__Windows-MCP__Type",
+      "Bash(powershell -Command \"netstat -ano | findstr :8001 | head -3\")",
+      "mcp__Windows-MCP__Shortcut",
+      "Bash(powershell -Command \"Get-Process | Where-Object {$_mmandLine -like ''''*mkdocs*''''} | Stop-Process -Force\")",
+      "Bash(powershell -Command \"netstat -ano | findstr :8001\")",
+      "Bash(powershell -Command \"netstat -ano | findstr '':8001''\")",
+      "Bash(powershell -Command \"Stop-Process -Id 54020 -Force\")",
+      "Bash(powershell -Command \"netstat -ano | findstr '''':8001''''\")",
+      "mcp__Windows-MCP__PowerShell",
+      "mcp__Windows-MCP__Wait",
+      "Bash(powershell -Command \"Stop-Process -Id 41224 -Force\")",
+      "Bash(powershell -Command \"\\(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_InterfaceAlias -notlike ''*Loopback*'' -and $_IPAddress -notlike ''169.*''}\\).IPAddress\")",
+      "Bash(powershell -Command \"ipconfig\")",
+      "Bash(python -c \":*)",
+      "Bash(python classify_questions.py)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/sims/arm-registers/)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(wc -l \"C:/Users/27443/Desktop/嵌入式课本/docs/mock-exams/\"*.md)",
+      "Bash(curl -s http://localhost:8000/sims/arm-registers/)",
+      "Bash(pkill -f \"mkdocs serve\")",
+      "Bash(taskkill //F //IM mkdocs.exe)",
+      "Bash(python -m mkdocs build)",
+      "Bash(start python:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://127.0.0.1:8001/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/)",
+      "Bash(curl -s http://localhost:8000/sims/endian/)",
+      "Bash(curl -s http://localhost:8000/sims/task-state/)",
+      "Bash(ipconfig)"
+    ]
+  }
+}

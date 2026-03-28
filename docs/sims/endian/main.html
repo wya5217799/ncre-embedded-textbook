@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大端/小端存储模拟</title>
+<style>
+  body { font-family: 'Microsoft YaHei', Arial, sans-serif; margin: 0; padding: 10px; background: #f5f5f5; }
+  h2 { color: #333; margin-bottom: 5px; font-size: 1.1em; }
+  .container { max-width: 700px; margin: 0 auto; }
+  .input-row { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  input[type=text] { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1em; width: 100%; max-width: 160px; box-sizing: border-box; }
+  input[type=number] { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1em; width: 100%; max-width: 120px; box-sizing: border-box; }
+  button { padding: 7px 16px; background: #3f51b5; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.95em; }
+  button:hover { background: #283593; }
+  .memory-table { margin-top: 15px; }
+  table { border-collapse: collapse; width: 100%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  th { background: #3f51b5; color: white; padding: 8px 12px; text-align: center; }
+  td { padding: 8px 12px; text-align: center; border-bottom: 1px solid #eee; font-family: monospace; font-size: 1em; }
+  .byte-0 { background: #fff9c4; }
+  .byte-1 { background: #c8e6c9; }
+  .byte-2 { background: #bbdefb; }
+  .byte-3 { background: #f8bbd0; }
+  .legend { display: flex; gap: 15px; margin: 10px 0; flex-wrap: wrap; font-size: 0.9em; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-box { width: 16px; height: 16px; border-radius: 2px; display: inline-block; }
+  .result { margin: 10px 0; padding: 10px; background: white; border-radius: 6px; border-left: 4px solid #3f51b5; font-family: monospace; }
+  .note { background: #fff3e0; border-left: 4px solid #ff9800; padding: 8px 12px; margin: 10px 0; border-radius: 0 4px 4px 0; font-size: 0.9em; }
+  .mode-buttons { display: flex; gap: 10px; margin: 10px 0; }
+  .mode-btn { padding: 6px 14px; border: 2px solid #3f51b5; background: white; color: #3f51b5; border-radius: 4px; cursor: pointer; font-weight: bold; }
+  .mode-btn.active { background: #3f51b5; color: white; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>大端/小端存储模拟器</h2>
+
+  <div class="input-row">
+    <label>输入32位十六进制值：</label>
+    <input type="text" id="hexValue" value="0x33313035" placeholder="如 0x12345678">
+    <label>起始地址：</label>
+    <input type="text" id="startAddr" value="0x80000000" placeholder="如 0x80000000">
+    <button onclick="simulate()">显示</button>
+  </div>
+
+  <div class="mode-buttons">
+    <button class="mode-btn active" id="btn-big" onclick="setMode('big')">大端模式（Big-Endian）</button>
+    <button class="mode-btn" id="btn-little" onclick="setMode('little')">小端模式（Little-Endian）</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-box" style="background:#fff9c4"></div>最高字节（Byte 3）</div>
+    <div class="legend-item"><div class="legend-box" style="background:#c8e6c9"></div>高字节（Byte 2）</div>
+    <div class="legend-item"><div class="legend-box" style="background:#bbdefb"></div>低字节（Byte 1）</div>
+    <div class="legend-item"><div class="legend-box" style="background:#f8bbd0"></div>最低字节（Byte 0）</div>
+  </div>
+
+  <div class="memory-table">
+    <table id="memTable">
+      <tr><th>地址</th><th>存储内容</th><th>字节说明</th></tr>
+      <tr><td colspan="3" style="color:#999">点击"显示"查看结果</td></tr>
+    </table>
+  </div>
+
+  <div class="result" id="resultBox" style="display:none"></div>
+
+  <div class="note" id="noteBox">
+    <strong>记忆方法：</strong>大端 = 最高有效字节在最低地址（像人类从高位到低位书写）；
+    小端 = 最低有效字节在最低地址（ARM默认小端）
+  </div>
+</div>
+
+<script>
+let currentMode = 'big';
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('btn-big').className = mode === 'big' ? 'mode-btn active' : 'mode-btn';
+  document.getElementById('btn-little').className = mode === 'little' ? 'mode-btn active' : 'mode-btn';
+  simulate();
+}
+
+function parseHex(s) {
+  s = s.trim().replace(/^0x/i, '');
+  return parseInt(s, 16);
+}
+
+function toHex(n, digits) {
+  return '0x' + n.toString(16).toUpperCase().padStart(digits, '0');
+}
+
+function simulate() {
+  const val = parseHex(document.getElementById('hexValue').value);
+  const addr = parseHex(document.getElementById('startAddr').value);
+
+  if (isNaN(val) || isNaN(addr)) {
+    alert('请输入有效的十六进制值');
+    return;
+  }
+
+  const bytes = [
+    (val >>> 24) & 0xFF,  // 最高字节 byte3
+    (val >>> 16) & 0xFF,  // byte2
+    (val >>> 8) & 0xFF,   // byte1
+    val & 0xFF            // 最低字节 byte0
+  ];
+
+  const classes = ['byte-3', 'byte-2', 'byte-1', 'byte-0'];
+  const names = ['最高字节(Byte3)', '高字节(Byte2)', '低字节(Byte1)', '最低字节(Byte0)'];
+
+  let rows = '';
+  for (let i = 0; i < 4; i++) {
+    let byteIdx = currentMode === 'big' ? i : (3 - i);
+    let cls = classes[byteIdx];
+    let name = names[byteIdx];
+    let byteVal = bytes[byteIdx];
+    rows += `<tr class="${cls}">
+      <td>${toHex(addr + i, 8)}</td>
+      <td>${toHex(byteVal, 2)}</td>
+      <td>${name}</td>
+    </tr>`;
+  }
+
+  document.getElementById('memTable').innerHTML = `
+    <tr><th>地址</th><th>存储内容</th><th>字节说明</th></tr>
+    ${rows}
+  `;
+
+  const modeText = currentMode === 'big' ? '大端（Big-Endian）' : '小端（Little-Endian）';
+  document.getElementById('resultBox').style.display = 'block';
+  document.getElementById('resultBox').innerHTML =
+    `<strong>模式：</strong>${modeText}<br>
+     <strong>原始值：</strong>${toHex(val, 8)}<br>
+     <strong>起始地址：</strong>${toHex(addr, 8)}`;
+
+  const note = currentMode === 'big'
+    ? '大端模式：最高字节存在最低地址。在地址 ' + toHex(addr, 8) + ' 读到的就是最高字节 ' + toHex(bytes[0], 2)
+    : '小端模式：最低字节存在最低地址（ARM默认）。在地址 ' + toHex(addr, 8) + ' 读到的是最低字节 ' + toHex(bytes[3], 2);
+  document.getElementById('noteBox').innerHTML = '<strong>说明：</strong>' + note;
+}
+
+// 初始化
+simulate();
+
+// Report height once on load
+window.addEventListener('load', function() {
+  window.parent.postMessage({ iframeHeight: document.body.scrollHeight }, '*');
+});
+</script>
+</body>
+</html>

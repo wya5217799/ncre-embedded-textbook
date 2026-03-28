@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARM寄存器与指令模拟</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Microsoft YaHei', Arial, sans-serif; margin: 0; padding: 10px; background: #f0f2f5; font-size: 14px; }
+  h2 { color: #333; margin: 0 0 8px 0; font-size: 15px; }
+
+  .layout { display: flex; gap: 10px; min-height: 520px; }
+
+  /* 左栏：寄存器 */
+  .left { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+  .regs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .reg { background: white; border: 1px solid #ddd; border-radius: 4px; padding: 4px 6px; text-align: center; }
+  .reg.changed { background: #fff9c4; border-color: #f9a825; }
+  .reg-name { font-weight: bold; color: #3f51b5; font-size: 11px; }
+  .reg-val { font-family: monospace; font-size: 12px; color: #333; }
+  .special-reg { background: #e8eaf6; }
+  .result { background: white; border-radius: 6px; border-left: 4px solid #4caf50; padding: 8px 10px; font-family: monospace; font-size: 12px; line-height: 1.6; flex: 1; overflow-y: auto; min-height: 80px; }
+  .btn-reset { padding: 6px; background: #e53935; color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 13px; }
+
+  /* 右栏：指令列表 */
+  .right { flex: 1; overflow-y: auto; background: white; border-radius: 6px; padding: 8px; }
+  .category { font-weight: bold; color: #3f51b5; margin: 10px 0 4px 0; font-size: 12px; border-bottom: 1px solid #e8eaf6; padding-bottom: 2px; }
+  .category:first-child { margin-top: 0; }
+  .instr-item { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-bottom: 1px solid #f5f5f5; cursor: pointer; }
+  .instr-item:hover { background: #f5f5f5; border-radius: 4px; }
+  .instr-code { font-family: monospace; background: #f5f5f5; padding: 2px 7px; border-radius: 3px; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+  .instr-desc { color: #888; font-size: 12px; flex: 1; }
+  .btn-exec { padding: 2px 10px; background: #3f51b5; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; flex-shrink: 0; }
+  .btn-exec:hover { background: #283593; }
+
+  @media (max-width: 600px) {
+    .layout { flex-direction: column; height: auto; }
+    .left { width: 100%; }
+    .right { height: 350px; }
+  }
+</style>
+</head>
+<body>
+<h2>ARM寄存器与指令模拟器 &nbsp;<span style="font-size:12px;color:#888;font-weight:normal;">点击右侧指令执行，观察左侧寄存器变化（黄色=刚修改）</span></h2>
+
+<div class="layout">
+  <!-- 左栏：寄存器 + 结果 -->
+  <div class="left">
+    <div class="regs" id="regsDisplay"></div>
+    <div class="result" id="resultBox">← 点击右侧指令</div>
+    <button class="btn-reset" onclick="resetRegs()">重置所有寄存器</button>
+  </div>
+
+  <!-- 右栏：指令列表 -->
+  <div class="right">
+    <div class="category">数据传送</div>
+    <div class="instr-item" onclick="execInstr('MOV R0, #10')">
+      <span class="instr-code">MOV R0, #10</span>
+      <span class="instr-desc">R0 = 10（十进制）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('MOV R1, #0x12345678')">
+      <span class="instr-code">MOV R1, #0x12345678</span>
+      <span class="instr-desc">R1 = 0x12345678</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('MOV R2, R0')">
+      <span class="instr-code">MOV R2, R0</span>
+      <span class="instr-desc">R2 = R0（复制）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+
+    <div class="category">算术运算</div>
+    <div class="instr-item" onclick="execInstr('ADD R3, R0, R1')">
+      <span class="instr-code">ADD R3, R0, R1</span>
+      <span class="instr-desc">R3 = R0 + R1</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('SUB R4, R1, R0')">
+      <span class="instr-code">SUB R4, R1, R0</span>
+      <span class="instr-desc">R4 = R1 - R0</span>
+      <button class="btn-exec">执行</button>
+    </div>
+
+    <div class="category">位操作（GPIO控制关键）</div>
+    <div class="instr-item" onclick="execInstr('AND R5, R1, #0xFF')">
+      <span class="instr-code">AND R5, R1, #0xFF</span>
+      <span class="instr-desc">R5 = R1 AND 0xFF（取最低字节，清零高位）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('ORR R6, R0, #0x80')">
+      <span class="instr-code">ORR R6, R0, #0x80</span>
+      <span class="instr-desc">R6 = R0 OR 0x80（bit7置1）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('AND_EXAM')">
+      <span class="instr-code">AND R0, R1, R2</span>
+      <span class="instr-desc" style="color:#c62828;">官方样题：R1=0x12345678, R2=0xFF008899</span>
+      <button class="btn-exec" style="background:#c62828;">执行</button>
+    </div>
+
+    <div class="category">加载/存储</div>
+    <div class="instr-item" onclick="execInstr('LDR_demo')">
+      <span class="instr-code">LDR R0, [R1, #4]</span>
+      <span class="instr-desc">从地址R1+4读取字到R0（R1不变）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('LDR_wb')">
+      <span class="instr-code">LDR R0, [R1, #4]!</span>
+      <span class="instr-desc">从R1+4读取字到R0，R1自动更新（!回写）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+
+    <div class="category">子程序调用（填空题必考）</div>
+    <div class="instr-item" onclick="execInstr('BL SubFunc')">
+      <span class="instr-code">BL MySubroutine</span>
+      <span class="instr-desc">跳转并保存返回地址到 LR(R14)</span>
+      <button class="btn-exec">执行</button>
+    </div>
+    <div class="instr-item" onclick="execInstr('MOV PC, LR')">
+      <span class="instr-code">MOV PC, LR</span>
+      <span class="instr-desc">子程序返回（PC = LR）</span>
+      <button class="btn-exec">执行</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const regNames = ['R0','R1','R2','R3','R4','R5','R6','R7',
+                  'R8','R9','R10','R11','R12','SP(R13)','LR(R14)','PC(R15)'];
+let regs = new Array(16).fill(0);
+let changed = new Array(16).fill(false);
+
+function toHex(n) {
+  return '0x' + (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+
+function renderRegs() {
+  document.getElementById('regsDisplay').innerHTML = regNames.map((name, i) => `
+    <div class="reg ${changed[i] ? 'changed' : ''} ${i >= 13 ? 'special-reg' : ''}">
+      <div class="reg-name">${name}</div>
+      <div class="reg-val">${toHex(regs[i])}</div>
+    </div>`).join('');
+}
+
+function setResult(html) {
+  document.getElementById('resultBox').innerHTML = html;
+}
+
+function execInstr(code) {
+  changed.fill(false);
+  if (code === 'MOV R0, #10') {
+    regs[0] = 10; changed[0] = true;
+    setResult(`<b>MOV R0, #10</b><br>R0 = 10 = ${toHex(10)}`);
+  } else if (code === 'MOV R1, #0x12345678') {
+    regs[1] = 0x12345678; changed[1] = true;
+    setResult(`<b>MOV R1, #0x12345678</b><br>R1 = ${toHex(0x12345678)}`);
+  } else if (code === 'MOV R2, R0') {
+    regs[2] = regs[0]; changed[2] = true;
+    setResult(`<b>MOV R2, R0</b><br>R2 = R0 = ${toHex(regs[0])}`);
+  } else if (code === 'ADD R3, R0, R1') {
+    const r = (regs[0] + regs[1]) >>> 0;
+    regs[3] = r; changed[3] = true;
+    setResult(`<b>ADD R3, R0, R1</b><br>R3 = ${toHex(regs[0])} + ${toHex(regs[1])} = ${toHex(r)}`);
+  } else if (code === 'SUB R4, R1, R0') {
+    const r = (regs[1] - regs[0]) >>> 0;
+    regs[4] = r; changed[4] = true;
+    setResult(`<b>SUB R4, R1, R0</b><br>R4 = ${toHex(regs[1])} - ${toHex(regs[0])} = ${toHex(r)}`);
+  } else if (code === 'AND R5, R1, #0xFF') {
+    const r = regs[1] & 0xFF;
+    regs[5] = r; changed[5] = true;
+    setResult(`<b>AND R5, R1, #0xFF</b><br>保留最低字节，高位清零<br>R5 = ${toHex(r)}`);
+  } else if (code === 'ORR R6, R0, #0x80') {
+    const r = regs[0] | 0x80;
+    regs[6] = r; changed[6] = true;
+    setResult(`<b>ORR R6, R0, #0x80</b><br>bit7置1，其他位不变<br>R6 = ${toHex(r)}`);
+  } else if (code === 'AND_EXAM') {
+    regs[1] = 0x12345678; regs[2] = 0xFF008899;
+    const r = regs[1] & regs[2];
+    regs[0] = r; changed[0] = changed[1] = changed[2] = true;
+    setResult(`<b>AND R0,R1,R2（官方样题）</b><br>R1=${toHex(0x12345678)}<br>R2=${toHex(0xFF008899)}<br><b>R0=${toHex(r)}</b><br>R1不变=${toHex(regs[1])}`);
+  } else if (code === 'LDR_demo') {
+    const addr = regs[1] + 4;
+    setResult(`<b>LDR R0, [R1, #4]</b><br>从地址 ${toHex(addr)} 读字到R0<br>R1 = ${toHex(regs[1])}（不变）<br><i>注：模拟器无真实内存，R0值略</i>`);
+  } else if (code === 'LDR_wb') {
+    regs[1] = (regs[1] + 4) >>> 0; changed[1] = true;
+    setResult(`<b>LDR R0, [R1, #4]!</b><br>! = 前索引带回写<br><b>R1自动更新 = ${toHex(regs[1])}</b><br>（官方样题考点！）`);
+  } else if (code === 'BL SubFunc') {
+    regs[14] = 0x00008004; regs[15] = 0x00009000;
+    changed[14] = changed[15] = true;
+    setResult(`<b>BL MySubroutine</b><br>LR(R14) = ${toHex(regs[14])}（返回地址）<br>PC(R15) = ${toHex(regs[15])}（跳到子程序）`);
+  } else if (code === 'MOV PC, LR') {
+    regs[15] = regs[14]; changed[15] = true;
+    setResult(`<b>MOV PC, LR</b><br>PC = LR = ${toHex(regs[14])}<br>子程序返回完成`);
+  }
+  renderRegs();
+}
+
+function resetRegs() {
+  regs.fill(0); changed.fill(false);
+  renderRegs();
+  setResult('已重置，点击右侧指令执行');
+}
+
+renderRegs();
+
+// Report content height once on load
+window.addEventListener('load', function() {
+  window.parent.postMessage({ iframeHeight: document.body.scrollHeight }, '*');
+});
+</script>
+</body>
+</html>
